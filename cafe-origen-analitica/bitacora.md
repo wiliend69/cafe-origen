@@ -183,3 +183,88 @@ No se encontraron descripciones originales de incidentes de la gerente en el rep
 - **Prueba realizada:** `ventasDelDia resume una fecha y devuelve ceros para una fecha vacía` comprueba que la fecha vacía tiene cero ventas, unidades, ingreso y ticket, y que el ticket no es `NaN` ni hay valores `undefined`.
 - **Causa:** no se define un resultado para el promedio cuando el conteo de ventas válidas es cero.
 - **Corrección:** `ticketPromedio` devuelve `0` cuando no hay ventas válidas y `ventasDelDia` construye un resumen completo con ceros. Para `2026-09-01`, la misma prueba confirma dos ventas, tres unidades, $110.000 y ticket de $55.000.
+
+# Predicción de crecimiento de operaciones
+
+Antes de ejecutar las mediciones, predigo que al multiplicar `n` por 10, `totalVendido`, `ventaMayor` y `totalPorCiudad` realizarán aproximadamente 10 veces más operaciones, porque recorren todas las ventas una vez. `primeraVenta` debe conservar el mismo conteo, ya que solo lee la primera posición. Espero crecimiento lineal, O(n), para las tres primeras y crecimiento constante, O(1), para `primeraVenta`.
+
+Para el conteo instrumentado consideraré una operación cada vez que se visita una venta y cada vez que se realiza una comparación de datos. No cuento el control del ciclo ni las comprobaciones de límites; la lectura de la primera venta cuenta como una operación.
+
+## Resultados y clasificación
+
+La medición en `src/medir.js` produjo estos conteos:
+
+| n | `totalVendido` | `ventaMayor` | `totalPorCiudad` | `primeraVenta` |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 100 | 199 | 300 | 1 |
+| 1.000 | 1.000 | 1.999 | 3.000 | 1 |
+| 10.000 | 10.000 | 19.999 | 30.000 | 1 |
+| 100.000 | 100.000 | 199.999 | 300.000 | 1 |
+
+La medición coincide con la predicción: cada aumento de diez veces en `n` multiplica por diez las operaciones de las tres funciones que recorren las ventas; `primeraVenta` se mantiene en una operación.
+
+| Función | Clasificación | Justificación en el código y los conteos |
+| --- | --- | --- |
+| `totalVendido` | O(n) | Un ciclo visita cada venta una vez; el contador es exactamente `n`. |
+| `ventaMayor` | O(n) | Revisa la primera venta y compara cada una de las restantes con el máximo: `1 + 2(n - 1) = 2n - 1` operaciones contadas. |
+| `totalPorCiudad` | O(n) | Un ciclo procesa cada venta y, para los datos generados con cantidad positiva, cuenta visita, comparación de cantidad y comparación de ciudad: `3n`. |
+| `primeraVenta` | O(1) | Solo accede al índice cero; su contador es 1, independientemente de `n`. |
+
+Ninguna de estas funciones tiene un ciclo anidado ni compara cada venta con todas las demás; por eso los conteos no crecen como O(n²). La constante multiplicativa varía por función, pero no cambia su clase de crecimiento.
+
+# Clientes recurrentes: traza y rendimiento
+
+`clientesRecurrentes` quedó agregado al motor en `src/analitica.js`. Con las 12 ventas del Día 1 devuelve `C01`, `C02` y `C03`.
+
+## Traza con cinco ventas
+
+Para seguir las comparaciones de clientes uso este arreglo reducido, donde la columna indica `cliente`:
+
+| Índice | Cliente |
+| ---: | --- |
+| 0 | C01 |
+| 1 | C02 |
+| 2 | C01 |
+| 3 | C03 |
+| 4 | C02 |
+
+El ciclo exterior compara el índice 0 con los cuatro siguientes, el índice 1 con tres, el índice 2 con dos y el índice 3 con uno. En total hace `4 + 3 + 2 + 1 = 10` comparaciones entre clientes y devuelve `["C01", "C02"]`. Cuando encuentra el segundo C01, `includes` examina cero elementos porque la lista está vacía; al encontrar el segundo C02, examina un elemento (C01) antes de agregar C02. La traza suma 11 comparaciones de valores contando también ese examen interno de `includes`.
+
+Con `n` ventas, las comparaciones entre pares son siempre `n(n - 1) / 2`, es decir, O(n²), porque cada pareja de posiciones se revisa una vez.
+
+## Medición de tiempo
+
+`src/medir-recurrentes.js` usa `generarVentas` del MiniReto 5, cronometra solo la llamada a la función con `console.time` y `console.timeEnd`, y promedia tres conjuntos aleatorios generados por tamaño. Los tiempos pueden variar entre ejecuciones por la aleatoriedad y el estado del equipo.
+
+| n | Tiempo promedio |
+| ---: | ---: |
+| 1.000 | 10,13 ms |
+| 2.000 | 40,36 ms |
+| 4.000 | 141,63 ms |
+| 8.000 | 647,72 ms |
+| 16.000 | 2.164,97 ms |
+
+| Duplicación | Factor de tiempo observado |
+| --- | ---: |
+| 1.000 a 2.000 | 3,98× |
+| 2.000 a 4.000 | 3,51× |
+| 4.000 a 8.000 | 4,57× |
+| 8.000 a 16.000 | 3,34× |
+
+Los factores fluctúan, pero están alrededor de cuatro. Al duplicar `n`, el trabajo de comparar pares crece aproximadamente cuatro veces, como predice O(n²). La variación de los clientes generados hace que `includes` inspeccione listas de longitudes distintas entre muestras.
+
+## Estimaciones de volumen
+
+Usé el último promedio medido y el modelo cuadrático `t₂ = t₁ × (n₂ / n₁)²`. Para 100.000 ventas, desde 16.000, la estimación previa fue `2.164,97 ms × (100.000 / 16.000)² = 84,57 s`, menor que el límite de dos minutos, así que se ejecutó. La medición real fue **106,54 s**.
+
+Para 1.000.000 ventas, extrapolando desde esa medición real bajo la misma distribución del generador: `106,54 s × (1.000.000 / 100.000)² = 10.654 s`, aproximadamente **2 h 58 min**. Es una proyección, no una ejecución; además asume el patrón de clientes del generador.
+
+## Costo de `includes` y peor caso
+
+`includes` recorre `recurrentes` hasta hallar el cliente o llegar al final. No se llama para cada pareja: solo cuando los clientes de la pareja coinciden. En la distribución del generador, con alrededor de `n/3` clientes y varias ventas por cliente, el costo observado sigue aproximadamente O(n²).
+
+Sin embargo, en el peor caso el costo adicional puede ser O(n³): primero pueden aparecer O(n) clientes distintos que se vuelven recurrentes, y después un cliente con O(n) ventas. Cada pareja de esas ventas coincide, por lo que `includes` se ejecuta O(n²) veces y puede recorrer una lista de hasta O(n) clientes. Ese costo cúbico domina las comparaciones cuadráticas de los ciclos. Por eso el algoritmo completo tiene peor caso O(n³), aunque la carga generada de esta medición mostró crecimiento cercano a O(n²).
+
+## Conclusión para la gerente
+
+El reporte compara cada compra con muchas otras para descubrir quién volvió a comprar. Al aumentar el historial, el trabajo crece mucho más rápido que la cantidad de ventas: con 100.000 registros ya tardó cerca de 1 minuto y 47 segundos, y un millón podría tardar alrededor de 3 horas con este patrón de datos. Para que el reporte siga siendo práctico, conviene contar las compras por cliente una sola vez y luego seleccionar quienes tienen más de una.

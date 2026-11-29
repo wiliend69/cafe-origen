@@ -22,6 +22,18 @@ Para ejecutar las pruebas automatizadas:
 node --test src/analitica.test.js
 ```
 
+Para generar ventas de prueba y comparar el crecimiento de operaciones:
+
+```sh
+node src/medir.js
+```
+
+Para medir el tiempo del reporte de clientes recurrentes:
+
+```sh
+node src/medir-recurrentes.js
+```
+
 ## Preguntas que responde
 
 - ¿Cuántas ventas válidas y unidades se registraron, cuál fue el ingreso total y cuál el ticket promedio?
