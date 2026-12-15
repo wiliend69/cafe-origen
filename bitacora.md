@@ -385,3 +385,172 @@ Ambas versiones devuelven los mismos resultados. La optimizada recorre el catál
 | `primerClienteUnico` | Map<cliente, conteo> | Dos ciclos secuenciales (no anidados): 1er conteo O(n), 2da búsqueda O(n) → O(2n) = O(n) |
 
 Todas usan **patrón de conteo de frecuencias** (Map) o **búsqueda de complemento** (Map), evitando ciclos anidados.
+
+---
+
+# Ventana Deslizante y Dos Punteros (MiniReto 9)
+
+## Datos de septiembre (totales diarios en miles de pesos)
+
+```javascript
+const ventasDiarias = [320, 410, 280, 390, 510, 620, 700, 300, 290, 450,
+  480, 530, 610, 680, 350, 330, 420, 470, 560, 640,
+  710, 380, 360, 440, 500, 590, 650, 720, 400, 370]; // 30 días
+```
+
+---
+
+## 1. Mejor Semana — Fuerza Bruta vs Ventana Deslizante
+
+### `mejorSemanaBruta(dias, k)` — Fuerza bruta
+- **Complejidad**: **O(n × k)** tiempo, O(1) espacio
+- **Código**: dos ciclos anidados; el externo recorre inicios (0 a n-k), el interno suma k elementos
+
+### `mejorSemana(dias, k)` — Ventana deslizante
+- **Complejidad**: **O(n)** tiempo, O(1) espacio
+- **Patrón**: calcula suma inicial (k ops), luego por cada paso: suma el que entra, resta el que sale (2 ops por paso)
+- **Total operaciones**: k + 2(n - k) ≈ 2n = O(n)
+
+### Primeras 3 posiciones de la ventana (k = 7)
+
+| Posición | Inicio (día) | Ventana (días) | Total | Operación |
+|----------|--------------|----------------|-------|-----------|
+| 1 | 1 (idx 0) | 320 + 410 + 280 + 390 + 510 + 620 + **700** | **3.230** | Suma inicial (7 ops) |
+| 2 | 2 (idx 1) | 410 + 280 + 390 + 510 + 620 + 700 + **300** | **3.210** | +300 (entra día 8) -320 (sale día 1) |
+| 3 | 3 (idx 2) | 280 + 390 + 510 + 620 + 700 + 300 + **290** | **3.090** | +290 (entra día 9) -410 (sale día 2) |
+
+> Cada paso: **2 operaciones** (suma entra, resta sale) vs **k operaciones** en fuerza bruta.
+
+### Resultado para septiembre (k = 7)
+
+| Versión | Inicio (día) | Total (miles) | Semana |
+|---------|--------------|---------------|--------|
+| Fuerza bruta | **24** | **3.670** | Días 24–30 |
+| Ventana deslizante | **24** | **3.670** | Días 24–30 |
+
+**Semana ganadora (días 24 a 30)**: 440 + 500 + 590 + 650 + 720 + 400 + 370 = **3.670** mil pesos
+
+### Prueba con 100.000 días aleatorios (k = 7)
+
+| Versión | Tiempo | Resultado |
+|---------|--------|-----------|
+| Fuerza bruta (O(n×k)) | ~5-6 ms | inicio 54.747, total 7.227 |
+| Ventana deslizante (O(n)) | ~3-4 ms | inicio 54.747, total 7.227 |
+
+> Con k pequeño (7) la diferencia es modesta. Con k grande (ej. k = 1.000), la fuerza bruta es **O(n×k)** y se vuelve impráctica; la ventana deslizante sigue siendo **O(n)**.
+
+---
+
+## 2. Par Más Cercano — Dos Punteros
+
+### `parMasCercano(precios, presupuesto)`
+- **Complejidad**: **O(n log n)** tiempo (por `sort`), O(n) espacio
+  - `sort` numérico: O(n log n)
+  - Recorrido dos punteros: O(n)
+- **Patrón**: arreglo ordenado ascendente; punteros en extremos; se mueven hacia el centro según suma vs presupuesto
+
+### Catálogo ordenado por precio
+
+| Índice | Producto | Precio |
+|--------|----------|--------|
+| 0 | Filtros de papel x100 | 18.000 |
+| 1 | Origen Nariño 250 g | 26.000 |
+| 2 | Taza de cerámica | 35.000 |
+| 3 | Origen Huila 500 g | 42.000 |
+| 4 | Origen Sierra 500 g | 45.000 |
+| 5 | Origen Huila 1 kg | 79.000 |
+| 6 | Prensa francesa | 95.000 |
+| 7 | Molino manual | 120.000 |
+
+### Traza para presupuesto = 100.000
+
+| Paso | Izquierda | Derecha | Suma | Decisión | Movimiento |
+|------|-----------|---------|------|----------|------------|
+| 1 | Filtros (18k) | Molino (120k) | 138k | > 100k | Derecha-- (reducir) |
+| 2 | Filtros (18k) | Prensa (95k) | 113k | > 100k | Derecha-- (reducir) |
+| 3 | Filtros (18k) | **Huila 1kg (79k)** | **97k** | ≤ 100k ✓ **MEJOR** | Izquierda++ (buscar mayor) |
+| 4 | Nariño (26k) | Huila 1kg (79k) | 105k | > 100k | Derecha-- (reducir) |
+| 5 | Nariño (26k) | Sierra (45k) | 71k | ≤ 100k | Izquierda++ |
+| 6 | Taza (35k) | Sierra (45k) | 80k | ≤ 100k | Izquierda++ |
+| 7 | Huila 500g (42k) | Sierra (45k) | 87k | ≤ 100k | Izquierda++ (fin) |
+
+**Resultado**: **Filtros de papel x100 (18.000) + Origen Huila 1 kg (79.000) = 97.000**
+
+> **Por qué funciona**: al ordenar, sabemos que mover `izquierda` aumenta la suma y mover `derecha` la disminuye. Así exploramos el espacio de pares de forma monótona sin repetir.
+
+### Pruebas adicionales
+
+| Presupuesto | Resultado | Suma | Nota |
+|-------------|-----------|------|------|
+| 100.000 | Filtros + Huila 1kg | 97.000 | Máximo sin superar |
+| 140.000 | Sierra 500g + Prensa | 140.000 | **Exacto al presupuesto** |
+| 40.000 | `null` | — | Mínima suma posible = 18k+26k = 44k > 40k |
+
+### Casos borde
+
+| Caso | Manejo |
+|------|--------|
+| `k > dias.length` | Retorna `null` (ventana no cabe) |
+| `k <= 0` | Retorna `null` |
+| `presupuesto < suma dos más baratos` | Retorna `null` |
+| `precios.length < 2` | Retorna `null` |
+| Empate en mejor semana | Gana la **primera** (condición `>` estricta) |
+
+---
+
+## 3. Justificación de Complejidad
+
+| Función | Técnica | Complejidad | Justificación |
+|---------|---------|-------------|---------------|
+| `mejorSemanaBruta` | Ciclos anidados | **O(n × k)** | Para cada uno de (n-k+1) inicios, suma k elementos |
+| `mejorSemana` | **Ventana deslizante** | **O(n)** | Suma inicial k + 2 ops por cada uno de (n-k) pasos ≈ 2n |
+| `parMasCercano` | **Dos punteros** + sort | **O(n log n)** | Sort O(n log n) domina; recorrido O(n) lineal |
+
+> La ventana deslizante elimina el factor **k** al reutilizar la suma anterior: **no vuelve a sumar los k-1 elementos del medio**. Eso la hace O(n) independientemente de k.
+
+---
+
+# Cierre: Resumen de los 12 MiniRetos
+
+| MiniReto | Qué construí | Estrategia de resolución | Resultado clave |
+|----------|--------------|--------------------------|-----------------|
+| **1. Primer tueste** | Modelo de datos + casos borde | Exploración y diccionario de datos | Detectados: ciudades duplicadas (mayúsculas), cantidad=0, clientes sin catálogo |
+| **2. Los números del día** | Indicadores base con ciclos | Acumuladores + filtros `cantidad > 0` | `totalVendido`, `unidadesVendidas`, `ventaMayor`, `ticketPromedio`, `ventasPorCiudad` |
+| **3. Del ciclo al método** | Mismos indicadores con `reduce`/`filter`/`map` | Transformación funcional | Verificación `verificar.js`: OK en los 3 indicadores |
+| **4. Analítica v0.1** | Primer reporte ejecutable + depuración | Consola + tablas + inmutabilidad | Reporte funcional; bugs: ciudades duplicadas, promedio NaN |
+| **5. ¿Cuánto cuesta cada reporte?** | Generador + contador de operaciones | `Math.random` + objeto contador por referencia | `generarVentasNo(n)`, `medir.js` con tabla O(n) vs O(1) |
+| **6. El reporte que se volvió lento** | Diagnóstico `clientesRecurrentes` O(n²) | Traza manual + medición temporal + modelo cuadrático | 100k → 95s; 1M → 2.6h; factor ~4× al duplicar n |
+| **7. Tiempo, memoria y cadenas** | Análisis espacial + decisión `totalCiudad` | Comparación objeto vs Map; normalización | O(n) tiempo, O(c) espacio; claves normalizadas |
+| **8. Analítica v0.2** | Informe `RENDIMIENTO.md` + plan | Tabla Big O + proyección + riesgos + optimización | Documento técnico para marketplace |
+| **9. Clientes recurrentes en tiempo lineal** | **Optimización O(n) con Map** | Conteo de frecuencias (1 recorrido) + filtro | **122× speedup** (10k: 731ms → 6ms) |
+| **10. Combos de regalo y frecuencias** | `comboRegalo` O(n), `productoEstrellaPorCiudad` O(n), `primerClienteUnico` O(n) | Map de complementos + Maps anidados + dos recorridos | Todas lineales; traza complemento 87k documentada |
+| **11. La mejor racha y el presupuesto** | `mejorSemana` O(n) ventana deslizante, `parMasCercano` O(n log n) dos punteros | Reutilizar suma (entra/sale) + punteros extremos en ordenado | Ventana: 3 primeras posiciones trazadas; Dos punteros: 7 pasos trazados |
+| **12. Analítica v1.0** | Integración completa + docs + benchmark | Un solo comando `node src/reporte.js [n]` | **< 5 seg para 1M ventas**; README + RENDIMIENTO + bitácora completos |
+
+## Estrategias de optimización aplicadas
+
+| Problema original | Complejidad | Estrategia | Complejidad final |
+|-------------------|-------------|------------|-------------------|
+| Ciclos anidados (`clientesRecurrentes`) | O(n²) → O(n³) | **Conteo de frecuencias** (Map) | **O(n)** |
+| Suma repetida en ventanas (`mejorSemana`) | O(n × k) | **Ventana deslizante** (entra/sale) | **O(n)** |
+| Búsqueda de pares (`comboRegalo`, `parMasCercano`) | O(n²) fuerza bruta | **Map complementos** / **Dos punteros** | **O(n)** / **O(n log n)** |
+| Agrupaciones repetidas | O(n²) | **Maps anidados** frecuencias | **O(n)** |
+
+## Métricas finales v1.0
+
+| Escala | Tiempo reporte | Función más lenta |
+|--------|----------------|-------------------|
+| 12 ventas (real) | ~50 ms | — |
+| 10.000 ventas | **0,25 s** | `clientesRecurrentes` ~6 ms |
+| 100.000 ventas | **0,5 s** | `clientesRecurrentes` ~32 ms |
+| 1.000.000 ventas | **~3-5 s** | Suma de todas lineales |
+
+## Entregables
+
+- ✅ `cafe-origen-analitica/src/reporte.js` — reporte único con datos reales o generados
+- ✅ `README.md` — documentación de producto (ejecución, estructura, preguntas, complejidades)
+- ✅ `RENDIMIENTO.md` — documento técnico (Big O, proyecciones, comparación v0.1/v1.0, riesgos)
+- ✅ `bitacora.md` — bitácora completa 12 MiniRetos
+- ✅ Verificación: `node src/verificar.js` → OK
+- ✅ Medición: `node src/medir.js` → tabla O(n) vs O(1)
+- ✅ Benchmark: `node src/comparar-rendimiento.js` → 122× speedup en recurrentes

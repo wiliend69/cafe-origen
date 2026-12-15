@@ -84,16 +84,19 @@ function ventasPorCiudad() {
 }
 
 function clientesRecurrentes(ventas) {
-  const recurrentes = [];
+  // Optimizado O(n): un solo recorrido contando frecuencias
+  const conteoPorCliente = new Map();
 
-  for (let i = 0; i < ventas.length; i += 1) {
-    for (let j = i + 1; j < ventas.length; j += 1) {
-      if (
-        ventas[i].cliente === ventas[j].cliente &&
-        !recurrentes.includes(ventas[i].cliente)
-      ) {
-        recurrentes.push(ventas[i].cliente);
-      }
+  for (const venta of ventas) {
+    if (venta.cantidad <= 0) continue;
+    const cliente = venta.cliente;
+    conteoPorCliente.set(cliente, (conteoPorCliente.get(cliente) || 0) + 1);
+  }
+
+  const recurrentes = [];
+  for (const [cliente, total] of conteoPorCliente) {
+    if (total >= 2) {
+      recurrentes.push(cliente);
     }
   }
 
@@ -143,29 +146,36 @@ console.log(totalPorCiudad(ventas));
 
 
 // Unidades vendidas por producto
-const unidadesPorProducto = ventas.reduce((totales, venta) => {
-  totales[venta.producto] = (totales[venta.producto] || 0) + venta.cantidad;
-  return totales;
-}, {});
+function unidadesPorProducto(ventas) {
+  return ventas.reduce((totales, venta) => {
+    if (venta.cantidad > 0) {
+      totales[venta.producto] = (totales[venta.producto] || 0) + venta.cantidad;
+    }
+    return totales;
+  }, {});
+}
 
-console.log("Unidades por producto:", unidadesPorProducto);
+console.log("Unidades por producto:", unidadesPorProducto(ventas));
 
 
-// Top  productos con mayor valor de venta
-const topProductosPorValor = ventas.reduce((totales, venta) => {
-  const producto = venta.producto ?? "Sin nombre";
-  const cantidad = Number(venta.cantidad) || 0;
-  const precio = Number(venta.precio) || 0;
+// Top productos con mayor valor de venta
+function productosOrdenados(ventas) {
+  const topProductosPorValor = ventas.reduce((totales, venta) => {
+    if (venta.cantidad > 0) {
+      const producto = venta.producto ?? "Sin nombre";
+      const cantidad = Number(venta.cantidad) || 0;
+      const precio = Number(venta.precio) || 0;
+      totales[producto] = (totales[producto] || 0) + cantidad * precio;
+    }
+    return totales;
+  }, {});
 
-  totales[producto] = (totales[producto] || 0) + cantidad * precio;
-  return totales;
-}, {});
+  return Object.entries(topProductosPorValor)
+    .map(([producto, valorTotal]) => ({ producto, valorTotal }))
+    .sort((a, b) => b.valorTotal - a.valorTotal);
+}
 
-const productosOrdenados = Object.entries(topProductosPorValor)
-  .map(([producto, valorTotal]) => ({ producto, valorTotal }))
-  .sort((a, b) => b.valorTotal - a.valorTotal);
-
-console.log("Productos con mayor valor:", productosOrdenados.slice(0, 3));
+console.log("Productos con mayor valor:", productosOrdenados(ventas).slice(0, 3));
 
 
 module.exports = {
