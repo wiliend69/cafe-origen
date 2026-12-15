@@ -269,3 +269,119 @@ Sin embargo, en el peor caso el costo adicional puede ser O(n³): primero pueden
 ## Conclusión para la gerente
 
 El reporte compara cada compra con muchas otras para descubrir quién volvió a comprar. Al aumentar el historial, el trabajo crece mucho más rápido que la cantidad de ventas: con 100.000 registros ya tardó **1 minuto y 35 segundos**, y un millón podría tardar **alrededor de 2 horas y 40 minutos** con este patrón de datos. Para que el reporte siga siendo práctico, conviene contar las compras por cliente una sola vez (usando un mapa/diccionario) y luego seleccionar quienes tienen más de una compra; eso reduce el tiempo de horas a milisegundos.
+
+---
+
+# Análisis de Campaña Fin de Año (MiniReto 8)
+
+## Catálogo de precios
+
+| Producto | Precio |
+|----------|--------|
+| Origen Nariño 250 g | 26.000 |
+| Origen Huila 500 g | 42.000 |
+| Origen Sierra 500 g | 45.000 |
+| Filtros de papel x100 | 18.000 |
+| Taza de cerámica | 35.000 |
+| Origen Huila 1 kg | 79.000 |
+| Prensa francesa | 95.000 |
+| Molino manual | 120.000 |
+
+---
+
+## 1. Combo Regalo — Tarjetas de $87.000
+
+### Fuerza bruta: `comboRegaloFuerzaBruta(catalogo, valor)`
+- **Complejidad**: O(n²) tiempo, O(1) espacio
+- **Código**: dos ciclos anidados probando todos los pares `i < j`
+- **Operaciones para n=8**: 8×7/2 = 28 comparaciones
+
+### Optimizada: `comboRegalo(catalogo, valor)` con Map
+- **Complejidad**: O(n) tiempo, O(n) espacio
+- **Patrón**: búsqueda del complemento (valor − precio) en Map de precios vistos
+
+### Traza para 87.000
+
+| Paso | Producto actual | Precio | Complemento buscado (87.000 − precio) | ¿En Map? | Acción |
+|------|-----------------|--------|----------------------------------------|----------|--------|
+| 1 | Origen Nariño 250 g | 26.000 | 61.000 | No | Guardar 26.000 → Nariño |
+| 2 | Origen Huila 500 g | 42.000 | 45.000 | No | Guardar 42.000 → Huila 500g |
+| 3 | **Origen Sierra 500 g** | **45.000** | **42.000** | **Sí** | **¡Encontrado!** Huila 500g + Sierra 500g |
+
+**Resultado**: `["Origen Huila 500 g", "Origen Sierra 500 g"]` ✓ (42.000 + 45.000 = 87.000)
+
+### Pruebas adicionales
+
+| Valor | Resultado | Combinación |
+|-------|-----------|-------------|
+| 87.000 | ✓ Encontrado | Huila 500g (42k) + Sierra 500g (45k) |
+| 61.000 | ✓ Encontrado | Nariño 250g (26k) + Taza cerámica (35k) |
+| 100.000 | null | No existe par que sume 100.000 |
+| 20.000 | null | No existe par (mínimo 18k + 26k = 44k) |
+
+Ambas versiones devuelven los mismos resultados. La optimizada recorre el catálogo **una sola vez**.
+
+---
+
+## 2. Producto Estrella por Ciudad
+
+### `productoEstrellaPorCiudad(ventas)`
+- **Complejidad**: O(n) tiempo, O(c × p) espacio
+  - n = ventas, c = ciudades únicas, p = productos por ciudad
+- **Estructura**: Map<ciudad, Map<producto, conteo>> + Map<ciudad, Map<producto, primerÍndice>>
+- **Regla de desempate**: gana el producto que apareció **primero en el historial** (menor índice)
+
+### Resultado con datos Día 1
+
+| Ciudad | Producto estrella | Conteo | Notas |
+|--------|-------------------|--------|-------|
+| medellín | Origen Huila 500 g | 3 | IDs 1, 4, 11 |
+| bogotá | Origen Nariño 250 g | 3 | IDs 2, 6, 12 |
+| cali | Prensa francesa | 1 | ID 3 (empate con Sierra 500g y Huila 500g, gana por índice 3) |
+| pereira | Origen Huila 500 g | 1 | ID 10 (único) |
+
+> En Cali hay empate a 1 entre Prensa francesa (ID 3), Origen Sierra 500 g (ID 9) y Origen Huila 500 g (ID 8, cantidad 0 excluida). Gana **Prensa francesa** por ser la primera válida (índice 2 en base 0).
+
+---
+
+## 3. Primer Cliente Único de la Temporada
+
+### `primerClienteUnico(ventas)`
+- **Complejidad**: O(n) tiempo, O(c) espacio (c = clientes únicos)
+- **Algoritmo**: dos recorridos lineales
+  1. Contar frecuencias por cliente (Map<cliente, conteo>)
+  2. Recorrer ventas en orden y devolver el primero con conteo === 1
+
+### Traza con datos Día 1
+
+**Frecuencias de clientes (solo ventas válidas, cantidad > 0):**
+| Cliente | Compras | IDs |
+|---------|---------|-----|
+| C01 | 3 | 1, 4, 11 |
+| C02 | 2 | 2, 7 |
+| C03 | 2 | 3, 9 |
+| C04 | **1** | **5** |
+| C05 | 1 | 6 |
+| C06 | 0 | 8 (cantidad 0, excluido) |
+| C07 | 1 | 10 |
+| C08 | 1 | 12 |
+
+**Recorrido en orden:**
+- ID 1: C01 (conteo 3) → no
+- ID 2: C02 (conteo 2) → no
+- ID 3: C03 (conteo 2) → no
+- **ID 5: C04 (conteo 1) → ¡PRIMERO!** ✓
+
+**Resultado**: `C04` ✓
+
+---
+
+## 4. Justificación de complejidad O(n)
+
+| Función | Estructura | Por qué es O(n) |
+|---------|------------|-----------------|
+| `comboRegalo` | Map<precio, producto> | Un ciclo: cada producto se procesa una vez; lookup/insert en Map son O(1) promedio |
+| `productoEstrellaPorCiudad` | Map<ciudad, Map<producto, conteo>> | Un ciclo sobre ventas: cada venta actualiza contadores O(1); extracción final itera ciudades×productos (≤ n) |
+| `primerClienteUnico` | Map<cliente, conteo> | Dos ciclos secuenciales (no anidados): 1er conteo O(n), 2da búsqueda O(n) → O(2n) = O(n) |
+
+Todas usan **patrón de conteo de frecuencias** (Map) o **búsqueda de complemento** (Map), evitando ciclos anidados.
